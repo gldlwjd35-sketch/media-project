@@ -1,0 +1,64 @@
+name: service1
+services:
+  nginx:
+    image: 088303893036.dkr.ecr.ap-southeast-2.amazonaws.com/service1-nginx:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on: [fastapi]
+    networks: [service1-network]
+
+  mariadb:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD is required}
+      MARIADB_DATABASE: media_db
+      MARIADB_USER: media
+      MARIADB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      TZ: Asia/Seoul
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [service1-network]
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.0
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms1g -Xmx1g"
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    networks: [service1-network]
+
+  fastapi:
+    image: 088303893036.dkr.ecr.ap-southeast-2.amazonaws.com/service1-fastapi:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      DB_HOST: mariadb
+      DB_PORT: 3306
+      DB_USER: media
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      DB_NAME: media_db
+      ELASTICSEARCH_HOST: http://elasticsearch:9200
+      TZ: Asia/Seoul
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_started
+    networks: [service1-network]
+
+networks:
+  service1-network:
+    name: service1-network
+    driver: bridge
+volumes:
+  mariadb-data:
+  elasticsearch-data:

@@ -23,7 +23,7 @@ function App() {
 
     return (
         <main>
-           <h1> React </h1>
+           <h1> React (수정1) </h1>
            <nav>
             <button onClick={()=> setPage('home')}>처음으로</button>
             <button onClick={()=> setPage('list')}>목록보기</button>
